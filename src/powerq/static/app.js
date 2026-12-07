@@ -194,24 +194,59 @@ energyChart.on("click", (p) => {
 });
 
 // ---------- power ----------
-async function loadPower(level, at) {
+function rgba(hex, a) {
+  const n = parseInt(hex.slice(1), 16);
+  return `rgba(${n >> 16}, ${(n >> 8) & 255}, ${n & 255}, ${a})`;
+}
+
+async function loadPower(level, at, totals) {
   const box = $("power-box");
   if (level !== "day" && level !== "hour") { box.hidden = true; return; }
   box.hidden = false;
   const p = await getJson(`/api/power?level=${level}&at=${encodeURIComponent(at)}`);
+  $("power-title").textContent =
+    `Power – ↓ ${fmtKwh(totals.import_kwh)} import · ↑ ${fmtKwh(totals.export_kwh)} export`;
+  // Import is drawn above the zero line, export below it.
+  const clamp = (fn) => p.grid_w.map(([t, v]) => [t, v == null ? null : fn(v, 0)]);
+  const fill = (color, up) => {
+    const stops = [{ offset: 0, color: rgba(color, 0.85) }, { offset: 1, color: rgba(color, 0.25) }];
+    return new echarts.graphic.LinearGradient(0, 0, 0, 1, up ? stops : stops.reverse());
+  };
+  const tip = (params) => {
+    const rows = [];
+    for (const s of params) {
+      const v = s.value[1];
+      if (v == null) continue;
+      if (s.seriesName === "Import") { if (v > 0) rows.push(`${s.marker}↓ Import ${fmtW(v)}`); }
+      else if (s.seriesName === "Export") { if (v < 0) rows.push(`${s.marker}↑ Export ${fmtW(-v)}`); }
+      else rows.push(`${s.marker}${s.seriesName} ${fmtW(v)}`);
+    }
+    const time = new Date(params[0].axisValue).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+    return [`<b>${time}</b>`, ...rows].join("<br>");
+  };
   powerChart.resize();
   powerChart.setOption({
     animation: false,
-    tooltip: { trigger: "axis", valueFormatter: (v) => fmtW(v) },
+    tooltip: { trigger: "axis", formatter: tip },
     legend: { top: 0 },
     grid: { left: 60, right: 16, top: 36, bottom: 28 },
-    xAxis: { type: "time", min: p.from_ms, max: p.to_ms },
-    yAxis: { type: "value", name: "W" },
+    xAxis: { type: "time", min: p.from_ms, max: p.to_ms, axisLine: { onZero: false },
+      axisLabel: { formatter: "{HH}:{mm}", hideOverlap: true } },
+    yAxis: {
+      type: "value", name: "W", axisLabel: { formatter: (v) => Math.abs(v) },
+      // Always keep room on both sides of zero so import (up) and export (down) read clearly.
+      max: (r) => Math.ceil(Math.max(r.max, 500) / 500) * 500,
+      min: (r) => -Math.ceil(Math.max(-r.min, r.max * 0.25, 250) / 500) * 500,
+    },
     series: [
-      { name: "Grid (+import / −export)", type: "line", showSymbol: false, color: COLORS.import,
-        data: p.grid_w, lineStyle: { width: 1 } },
+      { name: "Import", type: "line", showSymbol: false, color: COLORS.import, data: clamp(Math.max),
+        lineStyle: { width: 1.5 }, areaStyle: { color: fill(COLORS.import, true) },
+        markLine: { silent: true, symbol: "none", label: { show: false }, data: [{ yAxis: 0 }],
+          lineStyle: { color: "#888", type: "solid", width: 1 } } },
+      { name: "Export", type: "line", showSymbol: false, color: COLORS.export, data: clamp(Math.min),
+        lineStyle: { width: 1.5 }, areaStyle: { color: fill(COLORS.export, false) } },
       { name: "Solar", type: "line", showSymbol: false, color: COLORS.solar, data: p.solar_w,
-        areaStyle: { opacity: 0.2 } },
+        lineStyle: { width: 1.5 } },
       { name: "House (est.)", type: "line", showSymbol: false, color: COLORS.house,
         data: p.house_w_est, lineStyle: { width: 1, type: "dashed" } },
     ],
@@ -231,7 +266,7 @@ async function load() {
     renderEnergy(data);
     $("prev").disabled = !data.prev_at;
     $("next").disabled = !data.next_at;
-    await loadPower(level, at);
+    await loadPower(level, at, data.totals);
     showError(null);
   } catch (err) {
     showError(err);
