@@ -1,0 +1,30 @@
+[Unit]
+Description=powerQ home energy monitor
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=simple
+User=powerq
+Group=powerq
+WorkingDirectory=/opt/powerq
+EnvironmentFile=/opt/powerq/.env
+ExecStart=/opt/powerq/.venv/bin/uvicorn powerq.main:app --host 0.0.0.0 --port 8000 --workers 1 --no-server-header
+Restart=on-failure
+RestartSec=10
+
+# Hardening
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+LockPersonality=true
+ReadWritePaths=/opt/powerq/data
+
+[Install]
+WantedBy=multi-user.target

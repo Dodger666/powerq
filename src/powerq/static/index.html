@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>powerQ</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="vendor/echarts.min.js" defer></script>
+  <script src="app.js" type="module"></script>
+</head>
+<body>
+  <header>
+    <h1>powerQ</h1>
+    <div class="status">
+      <span class="dot" id="st-p1" title="P1 meter">P1</span>
+      <span class="dot" id="st-solar" title="Solar (FusionSolar)">Solar</span>
+      <span class="dot" id="st-backup" title="Nightly backup">Backup</span>
+    </div>
+  </header>
+
+  <main>
+    <section class="cards" aria-label="Live">
+      <div class="card"><div class="k" id="grid-label">Grid</div><div class="v" id="live-grid">–</div><div class="s" id="live-grid-ts"></div></div>
+      <div class="card"><div class="k">Solar</div><div class="v" id="live-solar">–</div><div class="s" id="live-solar-ts"></div></div>
+      <div class="card"><div class="k">House (est.)</div><div class="v" id="live-house">–</div><div class="s">grid + solar</div></div>
+      <div class="card wide">
+        <div class="k">Today</div>
+        <dl class="today">
+          <dt>Import</dt><dd id="t-import">–</dd>
+          <dt>Export</dt><dd id="t-export">–</dd>
+          <dt>Solar</dt><dd id="t-solar">–</dd>
+          <dt>Consumption</dt><dd id="t-cons">–</dd>
+          <dt>Self-sufficiency</dt><dd id="t-suff">–</dd>
+        </dl>
+        <div class="s" id="kpi"></div>
+      </div>
+    </section>
+
+    <nav class="period">
+      <button type="button" id="prev" aria-label="Previous period">‹</button>
+      <ol class="crumbs" id="crumbs"></ol>
+      <button type="button" id="next" aria-label="Next period">›</button>
+      <button type="button" id="today">Today</button>
+    </nav>
+
+    <section class="totals" id="totals" aria-label="Period totals"></section>
+
+    <section class="chart-box">
+      <h2 id="energy-title">Energy</h2>
+      <div id="energy-chart" class="chart"></div>
+      <p class="hint" id="energy-hint"></p>
+    </section>
+
+    <section class="chart-box" id="power-box" hidden>
+      <h2>Power</h2>
+      <div id="power-chart" class="chart"></div>
+    </section>
+
+    <p class="error" id="error" role="alert" hidden></p>
+  </main>
+</body>
+</html>
