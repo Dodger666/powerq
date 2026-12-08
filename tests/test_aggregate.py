@@ -5,6 +5,7 @@ from conftest import TZ, utc
 
 from powerq.aggregate import (
     Counter,
+    SlotEnergy,
     grid_slots,
     recompute_range,
     recompute_recent,
@@ -60,6 +61,26 @@ def test_solar_scaling_and_quality():
     assert all(
         e.q == 2 and e.value is None for e in solar_day_slots(slots, {}, None, False).values()
     )
+
+
+def test_today_after_inverter_sleeps_is_night_not_missing():
+    slots = [T0 + i * 300 for i in range(12)]
+    points = {slots[1]: 6.0, slots[2]: 0.0}  # producing, then 0 W at slots[2]
+    pending, night = SlotEnergy(None, 2), SlotEnergy(0.0, 0)
+
+    lag = solar_day_slots(slots, points, None, True, last_poll=slots[2] + 600)
+    assert lag[slots[5]] == pending  # too soon to tell
+
+    asleep = solar_day_slots(slots, points, None, True, last_poll=slots[2] + 1800)
+    assert asleep[slots[5]] == night and asleep[slots[11]] == night
+
+    producing = {slots[1]: 6.0, slots[2]: 3.0}  # last point > 0: kiosk lag, never asleep
+    assert solar_day_slots(slots, producing, None, True, slots[2] + 7200)[slots[5]] == pending
+
+    dawn = solar_day_slots(slots, {}, None, True, last_poll=slots[0] + 60)
+    assert all(e == night for e in dawn.values())  # before sunrise, poll OK
+    assert solar_day_slots(slots, {}, None, True, last_poll=None)[slots[0]] == pending
+    assert solar_day_slots(slots, {}, 1.2, True, last_poll=slots[0] + 60)[slots[0]] == pending
 
 
 def test_recompute_writes_energy_rows(conn):

@@ -11,11 +11,13 @@ from dataclasses import dataclass
 from datetime import date, datetime, timedelta
 from zoneinfo import ZoneInfo
 
+from powerq import db
 from powerq.timeutil import SLOT, day_bounds_utc, floor_slot, slot_local
 
 RECENT_WINDOW = 26 * 3600
 SCALE_MIN, SCALE_MAX = 0.8, 1.25
 MIN_RAW_FOR_SCALING = 0.05  # kWh
+ASLEEP_AFTER = 1800  # s without new curve points after a 0 W point => inverter off for the night
 
 
 @dataclass(frozen=True, slots=True)
@@ -85,15 +87,34 @@ def grid_slots(
     return out
 
 
+def _inverter_asleep(
+    points: dict[int, float], daily_kwh: float | None, last_poll: int | None, day_start: int
+) -> bool:
+    """True when a successful poll shows the inverter is off (night), not just lagging."""
+    if last_poll is None or last_poll < day_start:
+        return False
+    if not points:
+        return not daily_kwh  # before sunrise: no curve and nothing produced yet
+    last = max(points)
+    return points[last] <= 0 and last_poll - last >= ASLEEP_AFTER
+
+
 def solar_day_slots(
     day_slots: list[int],
     points: dict[int, float],
     daily_kwh: float | None,
     is_today: bool,
+    last_poll: int | None = None,
 ) -> dict[int, SlotEnergy]:
-    """Solar energy for every slot of one local day."""
+    """Solar energy for every slot of one local day.
+
+    `last_poll` is the time of the last successful solar poll; for today it tells a
+    sleeping inverter (slots after the last point are 0) from kiosk lag (unknown).
+    """
+    asleep = is_today and _inverter_asleep(points, daily_kwh, last_poll, day_slots[0])
+    pending = SlotEnergy(0.0, 0) if asleep else SlotEnergy(None, 2)
     if not points:
-        return {s: SlotEnergy(None, 2) for s in day_slots}
+        return {s: pending if is_today else SlotEnergy(None, 2) for s in day_slots}
 
     raw = {s: kw * SLOT / 3600 for s, kw in points.items()}
     total = sum(raw.values())
@@ -114,7 +135,7 @@ def solar_day_slots(
         elif first_nz is not None and first_nz <= s <= last_nz:
             out[s] = SlotEnergy(0.0, 2)  # hole in the production window
         elif is_today and s > last_point:
-            out[s] = SlotEnergy(None, 2)  # not reported yet (kiosk lag)
+            out[s] = pending  # night if the inverter is asleep, else not reported yet (lag)
         else:
             out[s] = SlotEnergy(0.0, 0)  # night
     return out
@@ -138,6 +159,8 @@ def _solar_slots(
     today = datetime.fromtimestamp(now, tz).date()
     day = datetime.fromtimestamp(start, tz).date()
     last_day = datetime.fromtimestamp(end, tz).date()
+    status = db.get_status(conn, "solar")
+    last_poll = status["last_ok_utc"] if status else None
     out: dict[int, SlotEnergy] = {}
     while day <= last_day:
         d0, d1 = day_bounds_utc(day, tz)
@@ -152,7 +175,7 @@ def _solar_slots(
         ).fetchone()
         daily = row[0] if row else None
         slots = list(range(d0, d1, SLOT))
-        for s, e in solar_day_slots(slots, points, daily, day == today).items():
+        for s, e in solar_day_slots(slots, points, daily, day == today, last_poll).items():
             if start <= s <= end:
                 out[s] = e
         day = day + timedelta(days=1)

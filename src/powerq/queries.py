@@ -264,7 +264,8 @@ def live(conn: sqlite3.Connection, now: int, tz: ZoneInfo) -> dict:
     solar_fresh = (
         status is not None and status["last_ok_utc"] is not None
         and now - status["last_ok_utc"] <= SOLAR_STALE_S
-        and solar_ts is not None and now - solar_ts <= SOLAR_STALE_S
+        and solar_ts is not None
+        and (now - solar_ts <= SOLAR_STALE_S or solar_w == 0)  # 0 W: inverter asleep
     )  # fmt: skip
     house = None
     if grid_w is not None and solar_w is not None and solar_fresh:

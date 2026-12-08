@@ -107,6 +107,16 @@ def test_live_and_health(client):
     assert health["sources"]["solar"]["stale"] is False
 
 
+def test_live_house_estimate_when_inverter_asleep(client):
+    conn = client.app.state.conn
+    old = NOW - 2 * 3600
+    db.set_status(conn, "solar", NOW - 60, payload={"realtime_kw": 2.4, "last_point_utc": old})
+    assert client.get("/api/live").json()["house_power_w_est"] is None  # stale, still producing
+    db.set_status(conn, "solar", NOW - 60, payload={"realtime_kw": 0.0, "last_point_utc": old})
+    live = client.get("/api/live").json()
+    assert live["house_power_w_est"] == pytest.approx(live["grid_power_w"])  # night: house = grid
+
+
 def test_static_and_security_headers(client):
     r = client.get("/")
     assert r.status_code == 200
