@@ -1,4 +1,4 @@
-// powerQ UI: live values, drill-down energy chart and power chart.
+// powerQuest UI: live values, drill-down energy chart and power chart.
 // DOM updates use textContent only (no HTML injection).
 
 const REFRESH_MS = 60_000;

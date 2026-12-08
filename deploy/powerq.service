@@ -1,5 +1,5 @@
 [Unit]
-Description=powerQ home energy monitor
+Description=powerQuest home energy monitor
 Wants=network-online.target
 After=network-online.target
 

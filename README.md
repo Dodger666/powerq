@@ -1,4 +1,4 @@
-# powerQ
+# powerQuest
 
 Home solar & grid energy monitor: HomeWizard P1 Meter (local API v1) + Huawei FusionSolar kiosk,
 stored in SQLite, served by a single FastAPI process with an ECharts web UI

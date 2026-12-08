@@ -58,7 +58,7 @@ def create_app(settings: Settings | None = None, *, start_background: bool = Tru
                 else:
                     log.warning("FUSIONSOLAR_KK not set: solar collection disabled")
                 tasks.append(asyncio.create_task(backup_loop(conn, settings), name="backup"))
-                log.info("powerQ %s started (P1 %s)", __version__, settings.p1_host)
+                log.info("powerQuest %s started (P1 %s)", __version__, settings.p1_host)
             yield
         finally:
             for task in tasks:
@@ -71,7 +71,7 @@ def create_app(settings: Settings | None = None, *, start_background: bool = Tru
             conn.close()
 
     app = FastAPI(
-        title="powerQ",
+        title="powerQuest",
         version=__version__,
         lifespan=lifespan,
         docs_url=None,
