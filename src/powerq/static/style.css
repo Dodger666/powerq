@@ -39,6 +39,8 @@ header {
 }
 
 h1 { font-size: 1.25rem; margin: 0; }
+.brand { display: flex; align-items: center; gap: 0.6rem; }
+.brand img { display: block; height: 44px; width: auto; }
 h2 { font-size: 1rem; margin: 0 0 0.5rem; color: var(--muted); font-weight: 600; }
 
 main { max-width: 1200px; margin: 0 auto; padding: 1rem; }
